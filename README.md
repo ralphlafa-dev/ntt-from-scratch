@@ -13,7 +13,7 @@ Median core cycles on a P-core of an Intel Core Ultra 7 258V, GCC 16.2:
 |---|---:|---:|
 | Textbook (`ntt.c`) | 822k | 869k |
 | Scalar (`ntt_nega.c`) | 83.8k | 80.3k |
-| **AVX-IFMA (`ntt_nega_ifma.c`)** | **25.1k** | **23.6k** |
+| **AVX-IFMA (`ntt_nega_ifma.c`)** | **21.4k** | **20.9k** |
 | Intel HEXL, scalar path | 88.5k | 81.1k |
 
 **This is not a comparison with HEXL's AVX-512 code.** HEXL's vector NTT needs
@@ -29,9 +29,15 @@ its cyclic transform into a negacyclic one.
    product, twiddles computed on the fly.
 2. **Scalar** (`ntt_nega.c`): precomputed twiddles with psi merged in, Shoup
    multiplication, lazy reduction, no bit-reversal pass. Works for q < 2^62.
-3. **AVX-IFMA** (`ntt_nega_ifma.c`): four lanes with 52-bit Shoup
-   multiplication, and the last two stages done together with in-register
-   shuffles. Needs q < 2^50 and n >= 8.
+3. **AVX-IFMA** (`ntt_nega_ifma.c`): four lanes, with the last two stages done
+   together using in-register shuffles. Needs q < 2^50 and n >= 8. First version
+   with 52-bit Shoup multiplication: 25.1k / 23.6k cycles. Then:
+   - Montgomery multiplication with R = 2^52, which needs no masking and folds
+     an addition into the multiply-accumulate.
+   - Radix-4 passes, unrolled twice, with inline-asm butterflies that use all
+     16 vector registers without spilling.
+   - Software prefetch for n >= 2^16 only. It gains about 1-3% around 2^16 to
+     2^18 and slightly hurts at n = 4096.
 
 ## Usage
 

@@ -138,6 +138,31 @@ TEST(NttNegaIfma, MatchesScalar) {
     }
 }
 
+// Sizes on both sides of the software prefetch threshold
+TEST(NttNegaIfma, LargeSizesMatchScalar) {
+    const uint64_t q = 1125899846025217ULL; // 50-bit, q = 1 (mod 2^21)
+    std::mt19937_64 rng(11);
+    for (size_t n = 1 << 14; n <= 1 << 18; n *= 2) {
+        uint64_t psi = find_psi(n, q);
+        ntt_nega_ctx *fast = ntt_nega_create(n, q, psi);
+        ntt_nega_ctx *ref = ntt_nega_create_scalar(n, q, psi);
+        ASSERT_NE(fast, nullptr);
+        ASSERT_NE(ref, nullptr);
+        Poly a(n);
+        for (auto &x : a)
+            x = rng() % q;
+        Poly b = a;
+        ntt_nega_forward(fast, a.data());
+        ntt_nega_forward(ref, b.data());
+        EXPECT_TRUE(a == b) << "forward, n = " << n;
+        ntt_nega_inverse(fast, a.data());
+        ntt_nega_inverse(ref, b.data());
+        EXPECT_TRUE(a == b) << "inverse, n = " << n;
+        ntt_nega_destroy(fast);
+        ntt_nega_destroy(ref);
+    }
+}
+
 TEST(NttNegaIfma, FallsBackToScalar) {
     ntt_nega_ctx *small = ntt_nega_create(4, Q50, find_psi(4, Q50));
     ntt_nega_ctx *big_q = ntt_nega_create(4096, Q62, find_psi(4096, Q62));
